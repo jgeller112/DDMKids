@@ -584,6 +584,39 @@ word_doc <- officer::read_docx() |>
 print(word_doc, target = here("analysis", "ddm-combined-tables.docx"))
 ```
 
+## Word version split by parameter (drift rate vs. other parameters)
+
+The same equal- vs. unequal-split contrasts as Table 2 (one row per condition x age cell, with the ✓ credibility check), split into two tables: one for drift rate alone, the primary locus of the effects, and one for the remaining three parameters (non-decision time, starting point, boundary separation). Written to `ddm-combined-tables-by-parameter.docx` next to this file, built from the same `interaction_df` as Table 2 so the numbers cannot diverge.
+
+```{r}
+#| label: apa-tables-docx-by-parameter
+# Subset interaction_df and reset the between-parameter rule on the first
+# row (there is no parameter block above it within the subset).
+subset_interaction <- function(params) {
+  df <- interaction_df[interaction_df$param %in% params, ]
+  df$group_rule[1] <- FALSE
+  df
+}
+
+drift_df <- subset_interaction("mu")
+other_df <- subset_interaction(c("ndt", "bias", "bs"))
+
+ft_drift <- build_apa_flextable(drift_df, c("Parameter", "Condition", "Age"))
+ft_other <- build_apa_flextable(other_df, c("Parameter", "Condition", "Age"))
+
+drift_title <- "Equal- vs. Unequal-Split Contrasts in Drift Rate by Condition and Age (AI and DI Groups)"
+drift_note <- "Estimates are the equal-minus-unequal contrast in drift rate within each condition x age cell. Estimate cells are shaded by direction (red = reject-ward, green = accept-ward; vivid = credible, pale = not)."
+other_title <- "Equal- vs. Unequal-Split Contrasts in Non-Decision Time, Starting Point, and Boundary Separation by Condition and Age (AI and DI Groups)"
+other_note <- "Estimates are the equal-minus-unequal contrast within each condition x age cell. Starting Point (bias) estimate cells are shaded by direction (red = reject-ward, green = accept-ward; vivid = credible, pale = not); Boundary Separation and Non-Decision Time are not directionally shaded because neither points toward either response boundary."
+
+word_doc_by_param <- officer::read_docx() |>
+  docx_add_apa_table(1, drift_title, ft_drift, drift_note) |>
+  officer::body_add_break() |>
+  docx_add_apa_table(2, other_title, ft_other, other_note)
+
+print(word_doc_by_param, target = here("analysis", "ddm-combined-tables-by-parameter.docx"))
+```
+
 ## Model specification and priors table
 
 A compact table of the model structure (link, fixed and random effects) and both prior sets, meant to stand in for most of the model-specification prose in the manuscript. The prior columns are read directly from `ddm_prior_informative()` and `ddm_prior_weak()` in `R/models.R`, and the sampler details in the note from `sampler_settings()`, so the table always matches what was actually fit. It is written to `ddm-model-tables.docx` (landscape) next to this file.

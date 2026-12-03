@@ -30,7 +30,13 @@ analysis/
   ai/ddm-ai.qmd                     AI-group model, results, and write-up
   di/ddm-di.qmd                     DI-group model, results, and write-up
   ddm-combined.qmd                  Both groups side by side: paper tables and figures
-  ddm-combined-tables.docx          Word versions of the results tables (written on render)
+  ddm-combined-tables.docx          Word versions of the results tables (written on render):
+                                     Table 1 main effects, Table 2 equal-vs-unequal
+                                     contrasts by condition x age, all parameters
+  ddm-combined-tables-by-parameter.docx
+                                    The Table 2 contrasts split into Table 1 drift
+                                     rate only, Table 2 ndt / starting point /
+                                     boundary separation (written on render)
   ddm-model-tables.docx             Word table of model specification + priors
                                      (written on render from R/models.R)
   figures/
@@ -169,3 +175,20 @@ prose in both documents is pulled live from the fitted models via
 inline R (`modelbased::estimate_contrasts()` + small formatting helpers
 defined in each document) — nothing is hand-typed, so re-running a
 document after refitting updates the write-up automatically.
+
+### Word tables
+
+Rendering `ddm-combined.qmd` (via `tar_make(report_combined)` or
+`quarto render analysis/ddm-combined.qmd`) writes two native Word files
+(`flextable`/`officer`) next to it, so the tables open in Word or Google
+Docs with merged cells and shading intact:
+
+- `analysis/ddm-combined-tables.docx`: main effects (Table 1) and the
+  equal- vs. unequal-split contrasts per condition x age cell for all four
+  parameters (Table 2).
+- `analysis/ddm-combined-tables-by-parameter.docx`: the same contrasts
+  split into a drift-rate table (Table 1) and a table for non-decision
+  time, starting point, and boundary separation (Table 2).
+
+In every table, a ✓ marks a contrast whose 95% CrI excludes zero and whose
+pd > 97.5%.
