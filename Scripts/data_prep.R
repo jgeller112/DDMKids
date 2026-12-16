@@ -9,9 +9,11 @@ library(tidyverse)
 
 explicit <- read_csv(here::here("data", "explicit.norms.rxn.time.csv"))
 
-# Recode dec so 1 = error, add factor types.
+# Drop "DNI"-flagged trials (duration recorded as e.g. "DNI-3.434"), which
+# have no valid RT. Recode dec so 1 = error, add factor types.
 explicit_all <- explicit |>
   select(sn, condition, duration, trialnum, dist, distribution, dec, age.group) |>
+  filter(!str_detect(duration, "^DNI")) |>
   mutate(
     sn = as.factor(sn),
     condition = as.factor(condition),
