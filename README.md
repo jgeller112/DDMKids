@@ -57,6 +57,44 @@ _targets.R                          targets pipeline: data -> model fits -> repo
 LICENSE                             MIT
 ```
 
+## R version (rig)
+
+`renv` pins package versions but not R itself. The project's R version is
+recorded in `renv.lock` (currently **R 4.6.1**). Use
+[`rig`](https://github.com/r-lib/rig), the R Installation Manager, to install
+and switch to that exact version alongside any others you have.
+
+**Install rig** (macOS; see the rig README for Windows/Linux):
+
+```sh
+brew tap r-lib/rig
+brew install --cask rig
+```
+
+**Install and use the project's R version:**
+
+```sh
+rig add 4.6.1          # install R 4.6.1 next to your existing versions
+rig list               # show installed versions (* = default)
+rig default 4.6.1      # make it the default R ...
+rig run -r 4.6.1       # ... or start it once without changing the default
+```
+
+To run the pipeline with that version without changing your default:
+
+```sh
+rig run -r 4.6.1 -e 'targets::tar_make()'
+```
+
+To open RStudio with the R version recorded in `renv.lock`:
+
+```sh
+rig rstudio renv.lock
+```
+
+If you upgrade R for the project, update `renv.lock` from the new version
+(`renv::snapshot()`) and change the version number above.
+
 ## Environment (renv)
 
 Package versions are pinned with [`renv`](https://rstudio.github.io/renv/)
