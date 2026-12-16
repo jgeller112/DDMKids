@@ -567,6 +567,119 @@ cat(apa_table(
 ))
 ```
 
+## Three-way contrasts (Tables S4 and S5)
+
+Contrasts of the equal − unequal contrast across cells (dist x condition x age.group): prompt differences within each age group (Table S4) and pairwise age differences within each condition (Table S5), for all four parameters in both groups. Computed from the same `fit_ai`/`fit_di` posterior draws as the tables above; starting point is on the probability scale (`regrid("response")`), matching the bias figures below.
+
+```{r}
+#| label: three-way-contrasts
+#| results: asis
+# Prompt-by-age table (Table S4): condition comparisons of the equal - unequal contrast within each age group
+# Age-by-condition table (Table S5): age comparisons of the equal - unequal contrast within each condition (younger minus older)
+# 95% equal-tailed CrI; pd = probability of direction.
+# Starting point (bias) is on the probability scale (regrid("response"), same as the bias figures above).
+# Credible (✓) = CrI excludes zero and pd > 97.5%.
+
+# Prompt comparisons (Table S4): (eq - uneq in one condition) - (eq - uneq in another), within each age group
+# condition levels are autonomous, baseline, norm
+prompt_pairs <- list("Norm − Autonomous" = c(-1, 0, 1), "Norm − Baseline" = c(0, -1, 1), "Autonomous − Baseline" = c(1, -1, 0))
+
+prompt_mu_ai   <- emmeans(fit_ai, ~ dist * condition | age.group, dpar = "mu")   |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_ndt_ai  <- emmeans(fit_ai, ~ dist * condition | age.group, dpar = "ndt")  |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_bias_ai <- emmeans(fit_ai, ~ dist * condition | age.group, dpar = "bias") |> regrid("response") |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_bs_ai   <- emmeans(fit_ai, ~ dist * condition | age.group, dpar = "bs")   |> contrast(interaction = list("pairwise", prompt_pairs))
+
+prompt_mu_di   <- emmeans(fit_di, ~ dist * condition | age.group, dpar = "mu")   |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_ndt_di  <- emmeans(fit_di, ~ dist * condition | age.group, dpar = "ndt")  |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_bias_di <- emmeans(fit_di, ~ dist * condition | age.group, dpar = "bias") |> regrid("response") |> contrast(interaction = list("pairwise", prompt_pairs))
+prompt_bs_di   <- emmeans(fit_di, ~ dist * condition | age.group, dpar = "bs")   |> contrast(interaction = list("pairwise", prompt_pairs))
+
+# Age comparisons (Table S5): (eq - uneq at younger age) - (eq - uneq at older age), within each condition
+age_mu_ai   <- emmeans(fit_ai, ~ dist * age.group | condition, dpar = "mu")   |> contrast(interaction = c("pairwise", "pairwise"))
+age_ndt_ai  <- emmeans(fit_ai, ~ dist * age.group | condition, dpar = "ndt")  |> contrast(interaction = c("pairwise", "pairwise"))
+age_bias_ai <- emmeans(fit_ai, ~ dist * age.group | condition, dpar = "bias") |> regrid("response") |> contrast(interaction = c("pairwise", "pairwise"))
+age_bs_ai   <- emmeans(fit_ai, ~ dist * age.group | condition, dpar = "bs")   |> contrast(interaction = c("pairwise", "pairwise"))
+
+age_mu_di   <- emmeans(fit_di, ~ dist * age.group | condition, dpar = "mu")   |> contrast(interaction = c("pairwise", "pairwise"))
+age_ndt_di  <- emmeans(fit_di, ~ dist * age.group | condition, dpar = "ndt")  |> contrast(interaction = c("pairwise", "pairwise"))
+age_bias_di <- emmeans(fit_di, ~ dist * age.group | condition, dpar = "bias") |> regrid("response") |> contrast(interaction = c("pairwise", "pairwise"))
+age_bs_di   <- emmeans(fit_di, ~ dist * age.group | condition, dpar = "bs")   |> contrast(interaction = c("pairwise", "pairwise"))
+
+# row order as in the manuscript (S4 and S5 order the parameters differently);
+# param_labels (Drift Rate, Non-Decision Time, ...) comes from the apa-table-helpers chunk above
+s4_param_order <- c("Drift Rate", "Boundary Separation", "Starting Point", "Non-Decision Time")
+s5_param_order <- c("Drift Rate", "Non-Decision Time", "Starting Point", "Boundary Separation")
+
+# Prompt-by-age table (Table S4): posterior draws -> median [95% CrI], pd
+prompt_by_age_table <- list(mu_AI = prompt_mu_ai, ndt_AI = prompt_ndt_ai, bias_AI = prompt_bias_ai, bs_AI = prompt_bs_ai,
+                            mu_DI = prompt_mu_di, ndt_DI = prompt_ndt_di, bias_DI = prompt_bias_di, bs_DI = prompt_bs_di) |>
+  map(\(x) gather_emmeans_draws(x) |> ungroup()) |>
+  bind_rows(.id = "id") |>
+  separate(id, into = c("param", "group"), sep = "_") |>
+  group_by(param, group, age.group, comparison = condition_custom) |>
+  summarise(median = median(.value), 
+            lower = quantile(.value, .025), 
+            upper = quantile(.value, .975),
+            pd = max(mean(.value > 0), 
+                     mean(.value < 0)), 
+            .groups = "drop") |>
+  mutate(digits = if_else(param %in% c("ndt", "bias"), 3, 2),
+         est = sprintf("%.*f [%.*f, %.*f]", digits, median, digits, lower, digits, upper),
+         pd = paste0(sprintf("%.1f%%", 100 * pd), if_else((lower > 0 | upper < 0) & pd > .975, " ✓", "")),
+         Parameter = factor(param_labels[param], levels = s4_param_order),
+         Age = str_replace(age.group, "&", "–"),
+         Comparison = factor(comparison, levels = names(prompt_pairs))) |>
+  select(Parameter, Age, Comparison, group, est, pd) |>
+  pivot_wider(names_from = group, values_from = c(est, pd)) |>
+  arrange(Parameter, Age, Comparison) |>
+  group_by(Parameter) |>
+  mutate(Parameter = if_else(row_number() == 1, paste0("**", Parameter, "**"), "")) |>  # label first row of each block only
+  ungroup() |>
+  select(Parameter, Age, Comparison,
+         `AI Estimate [95% CrI]` = est_AI, `AI *pd*` = pd_AI,
+         `DI Estimate [95% CrI]` = est_DI, `DI *pd*` = pd_DI)
+
+# Age-by-condition table (Table S5): same summary
+age_by_condition_table <- list(mu_AI = age_mu_ai, ndt_AI = age_ndt_ai, bias_AI = age_bias_ai, bs_AI = age_bs_ai,
+                               mu_DI = age_mu_di, ndt_DI = age_ndt_di, bias_DI = age_bias_di, bs_DI = age_bs_di) |>
+  map(\(x) gather_emmeans_draws(x) |> ungroup()) |>
+  bind_rows(.id = "id") |>
+  separate(id, into = c("param", "group"), sep = "_") |>
+  group_by(param, group, condition, comparison = age.group_pairwise) |>
+  summarise(median = median(.value), 
+            lower = quantile(.value, .025), 
+            upper = quantile(.value, .975),
+            pd = max(mean(.value > 0), 
+                     mean(.value < 0)), 
+            .groups = "drop") |>
+  mutate(digits = if_else(param %in% c("ndt", "bias"), 3, 2),
+         est = sprintf("%.*f [%.*f, %.*f]", digits, median, digits, lower, digits, upper),
+         pd = paste0(sprintf("%.1f%%", 100 * pd), if_else((lower > 0 | upper < 0) & pd > .975, " ✓", "")),
+         Parameter = factor(param_labels[param], levels = s5_param_order),
+         Condition = factor(str_to_title(condition), levels = c("Norm", "Autonomous", "Baseline")),
+         Comparison = factor(str_replace_all(comparison, c("&" = "–", " - " = " vs. ")),
+                             levels = c("4–5 vs. 6–7", "6–7 vs. 8–9", "4–5 vs. 8–9"))) |>
+  select(Parameter, Condition, Comparison, group, est, pd) |>
+  pivot_wider(names_from = group, values_from = c(est, pd)) |>
+  arrange(Parameter, Condition, Comparison) |>
+  group_by(Parameter, Condition) |>
+  mutate(Condition = if_else(row_number() == 1, as.character(Condition), "")) |>  # label first row of each block only
+  group_by(Parameter) |>
+  mutate(Parameter = if_else(row_number() == 1, paste0("**", Parameter, "**"), "")) |>
+  ungroup() |>
+  select(Parameter, Condition, `Age comparison` = Comparison,
+         `AI Estimate [95% CrI]` = est_AI, `AI *pd*` = pd_AI,
+         `DI Estimate [95% CrI]` = est_DI, `DI *pd*` = pd_DI)
+
+cat("\n\n**Table S4**\n\n*Prompt Differences in the Equal − Unequal Contrast Within Each Age Group*\n\n")
+print(kable(prompt_by_age_table, align = "lllcccc"))
+cat("\n\n*Note.* AI = advantageous inequity; DI = disadvantageous inequity; CrI = credible interval; pd = probability of direction. A check mark (✓) indicates that the 95% CrI excludes zero and pd > 97.5%. Each estimate is the difference between two prompt conditions in the equal-minus-unequal contrast within an age group. For drift rate, negative values indicate more rejection-ward drift for unequal relative to equal allocations in the first-named condition. Starting point is on the probability scale; non-decision time is in seconds. Drift rate and boundary separation are reported to two decimals; non-decision time (seconds) and starting point (proportion of boundary separation) are reported to three decimals because their effects are small on those scales.\n\n")
+
+cat("\n\n**Table S5**\n\n*Pairwise Age Comparisons of the Equal − Unequal Contrast Within Each Condition (All Parameters)*\n\n")
+print(kable(age_by_condition_table, align = "lllcccc"))
+cat("\n\n*Note.* AI = advantageous inequity; DI = disadvantageous inequity; CrI = credible interval; pd = probability of direction. Estimates are posterior medians of the difference in the equal − unequal contrast between two age groups within each condition (younger minus older). For drift rate, because the equal − unequal contrast is negative, positive values indicate a larger contrast in the older group. ✓ = the 95% CrI excludes zero and pd > 97.5%. Starting point is on the probability scale; non-decision time is in seconds. Drift rate and boundary separation are reported to two decimals; non-decision time (seconds) and starting point (proportion of boundary separation) are reported to three decimals because their effects are small on those scales.\n\n")
+```
+
 ## Word version of both tables
 
 The HTML tables above render correctly in the browser/PDF, but copy-pasting an HTML table into Word or Google Docs is not fully reliable (rowspan/colspan and cell shading can drop depending on the importer). `main_effects_df` and `interaction_df`, collected row-by-row alongside the HTML above, drive real Word table objects here instead, written to `ddm-combined-tables.docx` next to this file -- open it directly in Word, or upload it to Google Drive and open with Google Docs, and the merged Parameter cells, shading, and rules come through intact with no copy-paste step.
@@ -582,6 +695,39 @@ word_doc <- officer::read_docx() |>
   docx_add_apa_table(2, table2_title, ft2, table2_note)
 
 print(word_doc, target = here("analysis", "ddm-combined-tables.docx"))
+```
+
+## Word version split by parameter (drift rate vs. other parameters)
+
+The same equal- vs. unequal-split contrasts as Table 2 (one row per condition x age cell, with the ✓ credibility check), split into two tables: one for drift rate alone, the primary locus of the effects, and one for the remaining three parameters (non-decision time, starting point, boundary separation). Written to `ddm-combined-tables-by-parameter.docx` next to this file, built from the same `interaction_df` as Table 2 so the numbers cannot diverge.
+
+```{r}
+#| label: apa-tables-docx-by-parameter
+# Subset interaction_df and reset the between-parameter rule on the first
+# row (there is no parameter block above it within the subset).
+subset_interaction <- function(params) {
+  df <- interaction_df[interaction_df$param %in% params, ]
+  df$group_rule[1] <- FALSE
+  df
+}
+
+drift_df <- subset_interaction("mu")
+other_df <- subset_interaction(c("ndt", "bias", "bs"))
+
+ft_drift <- build_apa_flextable(drift_df, c("Parameter", "Condition", "Age"))
+ft_other <- build_apa_flextable(other_df, c("Parameter", "Condition", "Age"))
+
+drift_title <- "Equal- vs. Unequal-Split Contrasts in Drift Rate by Condition and Age (AI and DI Groups)"
+drift_note <- "Estimates are the equal-minus-unequal contrast in drift rate within each condition x age cell. Estimate cells are shaded by direction (red = reject-ward, green = accept-ward; vivid = credible, pale = not)."
+other_title <- "Equal- vs. Unequal-Split Contrasts in Non-Decision Time, Starting Point, and Boundary Separation by Condition and Age (AI and DI Groups)"
+other_note <- "Estimates are the equal-minus-unequal contrast within each condition x age cell. Starting Point (bias) estimate cells are shaded by direction (red = reject-ward, green = accept-ward; vivid = credible, pale = not); Boundary Separation and Non-Decision Time are not directionally shaded because neither points toward either response boundary."
+
+word_doc_by_param <- officer::read_docx() |>
+  docx_add_apa_table(1, drift_title, ft_drift, drift_note) |>
+  officer::body_add_break() |>
+  docx_add_apa_table(2, other_title, ft_other, other_note)
+
+print(word_doc_by_param, target = here("analysis", "ddm-combined-tables-by-parameter.docx"))
 ```
 
 ## Model specification and priors table
